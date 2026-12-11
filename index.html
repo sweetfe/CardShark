@@ -1,0 +1,2877 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CardShark — Blackjack Counting Trainer</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=IBM+Plex+Mono:wght@400;500&family=Crimson+Pro:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --felt: #1a3a2a;
+    --felt-light: #1f4433;
+    --felt-dark: #0f2218;
+    --gold: #c9a84c;
+    --gold-light: #e8c96a;
+    --gold-dim: #7a6030;
+    --cream: #f5ead8;
+    --cream-dim: #b8a98a;
+    --card-white: #faf7f0;
+    --card-shadow: rgba(0,0,0,0.5);
+    --red: #c0392b;
+    --black-card: #1a1a1a;
+    --hint-bg: rgba(10, 25, 16, 0.97);
+    --positive: #4caf88;
+    --negative: #e05555;
+    --neutral: #c9a84c;
+    --text-main: #f5ead8;
+    --text-dim: #8a9e90;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background-color: var(--felt-dark);
+    color: var(--text-main);
+    font-family: 'Crimson Pro', serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ===== FELT TEXTURE ===== */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      repeating-linear-gradient(
+        45deg,
+        transparent,
+        transparent 2px,
+        rgba(255,255,255,0.012) 2px,
+        rgba(255,255,255,0.012) 4px
+      ),
+      repeating-linear-gradient(
+        -45deg,
+        transparent,
+        transparent 2px,
+        rgba(255,255,255,0.008) 2px,
+        rgba(255,255,255,0.008) 4px
+      );
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ===== SCREENS ===== */
+  .screen {
+    display: none;
+    min-height: 100vh;
+    position: relative;
+    z-index: 1;
+  }
+  .screen.active { display: flex; flex-direction: column; }
+
+  /* ===== HOME SCREEN ===== */
+  #home {
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+    background: radial-gradient(ellipse at center, var(--felt-light) 0%, var(--felt-dark) 70%);
+  }
+
+  .logo-area {
+    text-align: center;
+    margin-bottom: 3rem;
+  }
+
+  .logo-shark {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(3rem, 8vw, 5.5rem);
+    font-weight: 900;
+    color: var(--gold);
+    letter-spacing: 0.05em;
+    text-shadow:
+      0 0 30px rgba(201,168,76,0.4),
+      0 2px 4px rgba(0,0,0,0.8);
+    line-height: 1;
+  }
+
+  .logo-sub {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.3em;
+    color: var(--cream-dim);
+    text-transform: uppercase;
+    margin-top: 0.5rem;
+  }
+
+  .card-suits {
+    font-size: 1.5rem;
+    letter-spacing: 0.5em;
+    color: var(--gold-dim);
+    margin-top: 0.75rem;
+  }
+
+  /* Table oval decoration */
+  .table-oval {
+    position: absolute;
+    width: min(700px, 90vw);
+    height: min(350px, 45vw);
+    border: 2px solid var(--gold-dim);
+    border-radius: 50%;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    opacity: 0.15;
+    pointer-events: none;
+  }
+
+  .home-cards {
+    display: flex;
+    gap: 1.5rem;
+    margin-bottom: 3rem;
+    justify-content: center;
+  }
+
+  /* ===== MINI CARDS (home decoration) ===== */
+  .mini-card {
+    width: 60px;
+    height: 84px;
+    background: var(--card-white);
+    border-radius: 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px;
+    box-shadow: 3px 4px 12px var(--card-shadow);
+    font-family: 'Playfair Display', serif;
+    font-weight: 700;
+    font-size: 1.1rem;
+    transform: rotate(var(--rot, 0deg));
+    transition: transform 0.3s ease;
+  }
+  .mini-card:hover { transform: rotate(var(--rot,0deg)) translateY(-8px); }
+  .mini-card.red { color: var(--red); }
+  .mini-card.black { color: var(--black-card); }
+  .mini-card .suit { font-size: 1.4rem; }
+
+  /* ===== MENU BUTTONS ===== */
+  .menu-btn {
+    display: block;
+    width: min(340px, 85vw);
+    padding: 1rem 2rem;
+    margin: 0.6rem auto;
+    background: transparent;
+    border: 1.5px solid var(--gold-dim);
+    color: var(--cream);
+    font-family: 'Crimson Pro', serif;
+    font-size: 1.2rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    border-radius: 3px;
+    transition: all 0.2s ease;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .menu-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--gold);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.25s ease;
+    z-index: -1;
+  }
+  .menu-btn:hover {
+    color: var(--felt-dark);
+    border-color: var(--gold);
+  }
+  .menu-btn:hover::before { transform: scaleX(1); }
+
+  .menu-btn.primary {
+    background: var(--gold);
+    color: var(--felt-dark);
+    border-color: var(--gold);
+    font-size: 1.35rem;
+  }
+  .menu-btn.primary::before { background: var(--gold-light); }
+  .menu-btn.primary:hover { color: var(--felt-dark); }
+
+  /* ===== SETTINGS SCREEN ===== */
+  #settings {
+    padding: 2rem;
+    background: radial-gradient(ellipse at top, var(--felt-light) 0%, var(--felt-dark) 60%);
+    overflow-y: auto;
+  }
+
+  .settings-header {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 2rem;
+  }
+
+  .back-btn {
+    background: transparent;
+    border: 1px solid var(--gold-dim);
+    color: var(--gold);
+    padding: 0.4rem 1rem;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.8rem;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all 0.2s;
+  }
+  .back-btn:hover { background: var(--gold-dim); color: var(--felt-dark); }
+
+  .settings-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.8rem;
+    color: var(--gold);
+  }
+
+  .settings-section {
+    margin-bottom: 2rem;
+    border: 1px solid rgba(201,168,76,0.2);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .settings-section-title {
+    background: rgba(201,168,76,0.12);
+    padding: 0.7rem 1.2rem;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--gold);
+    border-bottom: 1px solid rgba(201,168,76,0.2);
+  }
+
+  .settings-row {
+    padding: 0.9rem 1.2rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+  }
+  .settings-row:last-child { border-bottom: none; }
+
+  .settings-label {
+    font-size: 1.05rem;
+    color: var(--cream);
+  }
+  .settings-desc {
+    font-size: 0.82rem;
+    color: var(--text-dim);
+    font-style: italic;
+    margin-top: 0.2rem;
+  }
+
+  /* Option group pills */
+  .option-group {
+    display: flex;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .opt-pill {
+    padding: 0.3rem 0.7rem;
+    border: 1px solid var(--gold-dim);
+    background: transparent;
+    color: var(--cream-dim);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.72rem;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all 0.15s;
+  }
+  .opt-pill:hover { border-color: var(--gold); color: var(--cream); }
+  .opt-pill.selected {
+    background: var(--gold);
+    border-color: var(--gold);
+    color: var(--felt-dark);
+    font-weight: 500;
+  }
+
+  /* Toggle switch — OFF=dark red, ON=bright gold, very distinct */
+  .toggle-switch {
+    position: relative;
+    width: 52px;
+    height: 28px;
+    cursor: pointer;
+  }
+  .toggle-switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+  .toggle-track {
+    position: absolute;
+    inset: 0;
+    background: #5a1a1a;
+    border: 1.5px solid #8b2222;
+    border-radius: 14px;
+    transition: all 0.25s ease;
+    box-shadow: inset 0 1px 3px rgba(0,0,0,0.5);
+  }
+  .toggle-track::before {
+    content: 'OFF';
+    position: absolute;
+    right: 5px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.45rem;
+    letter-spacing: 0.05em;
+    color: #cc4444;
+    font-weight: 700;
+    transition: opacity 0.2s;
+  }
+  .toggle-track::after {
+    content: '';
+    position: absolute;
+    left: 3px;
+    top: 3px;
+    width: 20px;
+    height: 20px;
+    background: #cc4444;
+    border-radius: 50%;
+    transition: transform 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.5);
+  }
+  .toggle-switch input:checked + .toggle-track {
+    background: rgba(201,168,76,0.3);
+    border-color: var(--gold);
+    box-shadow: inset 0 1px 3px rgba(0,0,0,0.3), 0 0 8px rgba(201,168,76,0.25);
+  }
+  .toggle-switch input:checked + .toggle-track::before {
+    content: 'ON';
+    left: 5px;
+    right: auto;
+    color: var(--gold);
+  }
+  .toggle-switch input:checked + .toggle-track::after {
+    transform: translateX(24px);
+    background: var(--gold);
+    box-shadow: 0 1px 4px rgba(0,0,0,0.4), 0 0 6px rgba(201,168,76,0.4);
+  }
+
+  /* ===== GAME SCREEN ===== */
+  #game {
+    background: radial-gradient(ellipse at 50% 30%, var(--felt-light) 0%, var(--felt) 40%, var(--felt-dark) 100%);
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* Table border decoration */
+  #game::after {
+    content: '';
+    position: absolute;
+    inset: 8px;
+    border: 2px solid rgba(201,168,76,0.15);
+    border-radius: 12px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .game-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.8rem 1.2rem;
+    position: relative;
+    z-index: 2;
+    border-bottom: 1px solid rgba(201,168,76,0.15);
+  }
+
+  .game-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.1rem;
+    color: var(--gold);
+    letter-spacing: 0.05em;
+  }
+
+  .header-stats {
+    display: flex;
+    gap: 1.2rem;
+    align-items: center;
+  }
+
+  .stat-chip {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--text-dim);
+    letter-spacing: 0.05em;
+  }
+  .stat-chip span {
+    color: var(--gold);
+    font-weight: 500;
+  }
+
+  /* ===== DEALER AREA ===== */
+  .dealer-area {
+    padding: 1rem 1.2rem 0.5rem;
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .area-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 0.6rem;
+    text-align: center;
+    width: 100%;
+  }
+
+  .cards-row {
+    display: flex;
+    gap: 0.8rem;
+    flex-wrap: wrap;
+    min-height: 130px;
+    align-items: flex-start;
+    justify-content: center;
+  }
+
+  /* ===== PLAYING CARDS ===== */
+  .card {
+    width: 88px;
+    height: 124px;
+    background: var(--card-white);
+    border-radius: 8px;
+    box-shadow: 3px 5px 14px rgba(0,0,0,0.65), inset 0 0 0 1px rgba(0,0,0,0.08);
+    position: relative;
+    flex-shrink: 0;
+    animation: cardDeal 0.25s ease-out;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 6px 7px;
+    font-family: 'Playfair Display', serif;
+  }
+
+  @keyframes cardDeal {
+    from { transform: translateY(-20px) scale(0.9); opacity: 0; }
+    to { transform: translateY(0) scale(1); opacity: 1; }
+  }
+
+  .card.red { color: var(--red); }
+  .card.black-card { color: var(--black-card); }
+
+  .card-corner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    line-height: 1;
+  }
+  .card-corner .rank { font-size: 1.2rem; font-weight: 700; }
+  .card-corner .suit { font-size: 1rem; }
+
+  .card-corner.bottom {
+    align-self: flex-end;
+    transform: rotate(180deg);
+  }
+
+  .card-center {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 2.4rem;
+    opacity: 0.15;
+  }
+
+  /* Face down card */
+  .card.face-down {
+    background: linear-gradient(135deg, #1a3a6a 25%, #0f2040 25%, #0f2040 50%, #1a3a6a 50%, #1a3a6a 75%, #0f2040 75%);
+    background-size: 12px 12px;
+    border: 2px solid #2a4a8a;
+  }
+  .card.face-down::after {
+    content: '🂠';
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2rem;
+    color: rgba(255,255,255,0.3);
+  }
+
+  /* ===== DIVIDER ===== */
+  .table-divider {
+    height: 1px;
+    background: linear-gradient(to right, transparent, rgba(201,168,76,0.3), transparent);
+    margin: 0.5rem 1.2rem;
+    position: relative;
+    z-index: 2;
+  }
+
+  /* ===== PLAYER AREA ===== */
+  .player-area {
+    padding: 0.5rem 1.2rem 0.5rem;
+    position: relative;
+    z-index: 2;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .hand-total {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.85rem;
+    color: var(--cream-dim);
+    margin-top: 0.4rem;
+    text-align: center;
+  }
+  .hand-total .total-num {
+    font-size: 1.1rem;
+    color: var(--cream);
+    font-weight: 500;
+  }
+  .hand-total .soft-label {
+    font-size: 0.7rem;
+    color: var(--gold);
+    margin-left: 0.3rem;
+  }
+  .hand-total.bust { color: var(--negative); }
+  .hand-total.blackjack { color: var(--gold); }
+
+  /* ===== COUNT DISPLAY ===== */
+  .count-display {
+    position: relative;
+    z-index: 2;
+    padding: 0.6rem 1.2rem;
+    display: flex;
+    gap: 1.5rem;
+    align-items: center;
+    justify-content: center;
+    border-top: 1px solid rgba(201,168,76,0.1);
+    border-bottom: 1px solid rgba(201,168,76,0.1);
+  }
+
+  .count-block {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .count-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.58rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+  }
+
+  .count-value {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.6rem;
+    font-weight: 700;
+    line-height: 1;
+    transition: color 0.3s, transform 0.2s;
+  }
+  .count-value.positive { color: var(--positive); }
+  .count-value.negative { color: var(--negative); }
+  .count-value.neutral { color: var(--neutral); }
+  .count-value.bump {
+    animation: countBump 0.2s ease-out;
+  }
+  @keyframes countBump {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.3); }
+    100% { transform: scale(1); }
+  }
+
+  .shoe-bar-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+  .shoe-bar-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.58rem;
+    letter-spacing: 0.1em;
+    color: var(--text-dim);
+    text-transform: uppercase;
+  }
+  .shoe-bar {
+    height: 6px;
+    background: rgba(255,255,255,0.08);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .shoe-fill {
+    height: 100%;
+    background: linear-gradient(to right, var(--gold), var(--gold-light));
+    border-radius: 3px;
+    transition: width 0.5s ease;
+  }
+
+  .bet-signal {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.65rem;
+    padding: 0.25rem 0.6rem;
+    border-radius: 2px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    border: 1px solid currentColor;
+  }
+  .bet-signal.bet-more { color: var(--positive); }
+  .bet-signal.bet-min { color: var(--negative); }
+  .bet-signal.bet-neutral { color: var(--neutral); }
+
+  /* ===== ACTION BUTTONS ===== */
+  .action-row {
+    display: flex;
+    gap: 0.6rem;
+    padding: 0.8rem 1.2rem;
+    position: relative;
+    z-index: 2;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .action-btn {
+    flex: 1;
+    min-width: 70px;
+    padding: 0.7rem 0.5rem;
+    border: 1.5px solid var(--gold-dim);
+    background: rgba(201,168,76,0.08);
+    color: var(--cream);
+    font-family: 'Crimson Pro', serif;
+    font-size: 1.05rem;
+    font-weight: 600;
+    cursor: pointer;
+    border-radius: 3px;
+    transition: all 0.15s;
+    letter-spacing: 0.03em;
+  }
+  .action-btn:hover {
+    background: rgba(201,168,76,0.2);
+    border-color: var(--gold);
+  }
+  .action-btn:active { transform: scale(0.96); }
+  .action-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  .action-btn.deal-btn {
+    background: var(--gold);
+    border-color: var(--gold);
+    color: var(--felt-dark);
+    font-weight: 700;
+    font-size: 1.1rem;
+  }
+  .action-btn.deal-btn:hover { background: var(--gold-light); }
+
+  /* ===== RESULT BANNER ===== */
+  .result-banner {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) scale(0);
+    background: rgba(10, 25, 16, 0.95);
+    border: 2px solid var(--gold);
+    border-radius: 6px;
+    padding: 1rem 2rem;
+    text-align: center;
+    z-index: 10;
+    transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    min-width: 200px;
+  }
+  .result-banner.show { transform: translate(-50%, -50%) scale(1); }
+
+  .result-text {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.8rem;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .result-text.win { color: var(--positive); }
+  .result-text.lose { color: var(--negative); }
+  .result-text.push { color: var(--neutral); }
+  .result-text.blackjack-win { color: var(--gold); }
+
+  .result-sub {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--cream-dim);
+    margin-top: 0.4rem;
+    letter-spacing: 0.1em;
+  }
+
+  /* ===== BOTTOM HOVER ZONE — hint + nav ===== */
+  /* Invisible trigger strip at very bottom of viewport */
+  .bottom-trigger {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 18px;
+    z-index: 200;
+    cursor: default;
+  }
+
+  /* The sliding panel */
+  .bottom-dock {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 199;
+    transform: translateY(100%);
+    transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+    background: rgba(8, 22, 14, 0.97);
+    border-top: 1px solid var(--gold-dim);
+    box-shadow: 0 -4px 24px rgba(0,0,0,0.6);
+  }
+  /* Show when trigger is hovered OR dock itself is hovered */
+  .bottom-trigger:hover ~ .bottom-dock,
+  .bottom-dock:hover {
+    transform: translateY(0);
+  }
+  /* Also when hint is disabled, still show nav portion */
+  .bottom-dock.no-hints .dock-hint-area { display: none; }
+
+  /* Pull tab indicator */
+  .dock-pull {
+    position: absolute;
+    top: -22px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.62rem;
+    color: var(--gold);
+    letter-spacing: 0.12em;
+    white-space: nowrap;
+    pointer-events: none;
+    background: rgba(8,22,14,0.9);
+    padding: 0.2rem 0.8rem;
+    border: 1px solid var(--gold-dim);
+    border-bottom: none;
+    border-radius: 4px 4px 0 0;
+  }
+
+  /* Hint area — big action display */
+  .dock-hint-area {
+    padding: 0.8rem 1.5rem 0.6rem;
+    display: flex;
+    gap: 1.5rem;
+    align-items: center;
+    flex-wrap: wrap;
+    border-bottom: 1px solid rgba(201,168,76,0.18);
+    background: rgba(201,168,76,0.04);
+  }
+
+  .dock-action-block {
+    display: flex;
+    align-items: baseline;
+    gap: 0.8rem;
+  }
+
+  .dock-action-letter {
+    font-family: 'Playfair Display', serif;
+    font-size: 2.4rem;
+    font-weight: 900;
+    color: var(--gold);
+    line-height: 1;
+    min-width: 2.5rem;
+    text-align: center;
+  }
+  .dock-action-letter.dev { color: var(--positive); }
+
+  .dock-action-words {
+    display: flex;
+    flex-direction: column;
+  }
+  .dock-action-primary {
+    font-family: 'Crimson Pro', serif;
+    font-size: 1.3rem;
+    font-weight: 600;
+    color: var(--cream);
+    line-height: 1;
+  }
+  .dock-action-sub {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.62rem;
+    color: var(--text-dim);
+    letter-spacing: 0.08em;
+    margin-top: 0.15rem;
+  }
+
+  .dock-divider {
+    width: 1px;
+    height: 36px;
+    background: rgba(201,168,76,0.2);
+    flex-shrink: 0;
+  }
+
+  .dock-count-block {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+  }
+  .dock-count-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.55rem;
+    letter-spacing: 0.15em;
+    color: var(--text-dim);
+    text-transform: uppercase;
+  }
+  .dock-count-val {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.4rem;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  /* Nav row inside dock */
+  .dock-nav {
+    display: flex;
+    justify-content: space-around;
+    padding: 0.5rem 1rem;
+  }
+  .dock-nav-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-dim);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.62rem;
+    letter-spacing: 0.1em;
+    cursor: pointer;
+    padding: 0.4rem 1rem;
+    border-radius: 2px;
+    transition: color 0.2s, background 0.2s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.2rem;
+    text-transform: uppercase;
+  }
+  .dock-nav-btn:hover { color: var(--gold); background: rgba(201,168,76,0.08); }
+  .dock-nav-btn .nav-icon { font-size: 1rem; }
+
+  /* Old inline hint panel — now replaced by dock */
+  .hint-bar {
+    display: none !important;
+  }
+
+  .hint-content {
+    background: var(--hint-bg);
+    padding: 0.9rem 1.5rem;
+    display: flex;
+    gap: 2rem;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .hint-section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+
+  .hint-section-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.58rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+  }
+
+  .hint-action {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--gold);
+    line-height: 1;
+  }
+  .hint-action.deviation {
+    color: var(--positive);
+  }
+
+  .hint-action-label {
+    font-family: 'Crimson Pro', serif;
+    font-size: 0.85rem;
+    color: var(--cream-dim);
+    font-style: italic;
+  }
+
+  .hint-divider {
+    width: 1px;
+    height: 40px;
+    background: rgba(201,168,76,0.2);
+  }
+
+  .hint-toggle-row {
+    display: flex;
+    gap: 1rem;
+    margin-left: auto;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .hint-toggle-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--cream-dim);
+    letter-spacing: 0.05em;
+    cursor: pointer;
+  }
+
+  /* Pull tab indicator */
+  .hint-pull {
+    position: absolute;
+    top: -22px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.58rem;
+    color: var(--gold-dim);
+    letter-spacing: 0.1em;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  /* Show pull indicator when near bottom */
+  body:not(.hint-revealed) .hint-bar .hint-pull {
+    opacity: 1;
+  }
+
+  /* ===== REFERENCE SCREEN ===== */
+  #reference {
+    padding: 1.5rem;
+    overflow-y: auto;
+    background: radial-gradient(ellipse at top, var(--felt-light) 0%, var(--felt-dark) 50%);
+  }
+
+  .ref-header {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .ref-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.6rem;
+    color: var(--gold);
+  }
+
+  .ref-tabs {
+    display: flex;
+    gap: 0.4rem;
+    margin-bottom: 1.5rem;
+    flex-wrap: wrap;
+  }
+
+  .ref-tab {
+    padding: 0.4rem 0.9rem;
+    border: 1px solid var(--gold-dim);
+    background: transparent;
+    color: var(--cream-dim);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.68rem;
+    letter-spacing: 0.1em;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all 0.15s;
+  }
+  .ref-tab.active {
+    background: var(--gold);
+    color: var(--felt-dark);
+    border-color: var(--gold);
+  }
+
+  .ref-panel { display: none; }
+  .ref-panel.active { display: block; }
+
+  .ref-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.72rem;
+    margin-bottom: 1.5rem;
+  }
+  .ref-table th {
+    background: rgba(201,168,76,0.15);
+    color: var(--gold);
+    padding: 0.4rem 0.5rem;
+    text-align: center;
+    border: 1px solid rgba(201,168,76,0.2);
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+  }
+  .ref-table td {
+    padding: 0.35rem 0.5rem;
+    text-align: center;
+    border: 1px solid rgba(255,255,255,0.06);
+    color: var(--cream-dim);
+  }
+  .ref-table tr:nth-child(even) td { background: rgba(255,255,255,0.02); }
+  .ref-table td.action-H { color: #e8c96a; }
+  .ref-table td.action-S { color: #4caf88; }
+  .ref-table td.action-D { color: #7ec8e3; }
+  .ref-table td.action-SP { color: #e07bc0; }
+  .ref-table td.row-label {
+    color: var(--cream);
+    font-weight: 500;
+    background: rgba(201,168,76,0.08);
+    text-align: left;
+    padding-left: 0.8rem;
+  }
+
+  .count-system-card {
+    border: 1px solid rgba(201,168,76,0.2);
+    border-radius: 4px;
+    padding: 1rem 1.2rem;
+    margin-bottom: 1rem;
+  }
+
+  .count-system-name {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.1rem;
+    color: var(--gold);
+    margin-bottom: 0.6rem;
+  }
+
+  .count-values {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.5rem;
+  }
+
+  .cv-chip {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.2rem 0.5rem;
+    border-radius: 2px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.7rem;
+  }
+  .cv-chip.plus { background: rgba(76,175,136,0.15); color: var(--positive); border: 1px solid rgba(76,175,136,0.3); }
+  .cv-chip.minus { background: rgba(224,85,85,0.15); color: var(--negative); border: 1px solid rgba(224,85,85,0.3); }
+  .cv-chip.zero { background: rgba(201,168,76,0.1); color: var(--neutral); border: 1px solid rgba(201,168,76,0.2); }
+
+  .count-system-desc {
+    font-size: 0.88rem;
+    color: var(--text-dim);
+    font-style: italic;
+    line-height: 1.4;
+  }
+
+  /* ===== STATS SCREEN ===== */
+  #stats {
+    padding: 1.5rem;
+    overflow-y: auto;
+    background: radial-gradient(ellipse at top, var(--felt-light) 0%, var(--felt-dark) 50%);
+  }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 0.8rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .stat-card {
+    border: 1px solid rgba(201,168,76,0.2);
+    border-radius: 4px;
+    padding: 1rem;
+    text-align: center;
+  }
+
+  .stat-big {
+    font-family: 'Playfair Display', serif;
+    font-size: 2.2rem;
+    font-weight: 700;
+    color: var(--gold);
+    line-height: 1;
+  }
+
+  .stat-name {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.62rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-top: 0.3rem;
+  }
+
+  .session-history {
+    border: 1px solid rgba(201,168,76,0.2);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .history-header {
+    background: rgba(201,168,76,0.12);
+    padding: 0.6rem 1rem;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+
+  .history-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.7rem 1rem;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--cream-dim);
+  }
+  .history-row:last-child { border-bottom: none; }
+
+  .history-accuracy {
+    color: var(--positive);
+    font-weight: 500;
+  }
+
+  /* ===== MODE SELECT ===== */
+  #mode-select {
+    padding: 2rem;
+    background: radial-gradient(ellipse at center, var(--felt-light) 0%, var(--felt-dark) 70%);
+    align-items: center;
+    justify-content: center;
+  }
+
+  .mode-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.8rem;
+    color: var(--gold);
+    text-align: center;
+    margin-bottom: 0.4rem;
+  }
+
+  .mode-subtitle {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--text-dim);
+    letter-spacing: 0.15em;
+    text-align: center;
+    margin-bottom: 2rem;
+    text-transform: uppercase;
+  }
+
+  .mode-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+    width: min(700px, 95vw);
+    margin-bottom: 1.5rem;
+  }
+
+  .mode-card {
+    border: 1.5px solid var(--gold-dim);
+    border-radius: 4px;
+    padding: 1.2rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: rgba(255,255,255,0.02);
+  }
+  .mode-card:hover {
+    border-color: var(--gold);
+    background: rgba(201,168,76,0.08);
+    transform: translateY(-2px);
+  }
+
+  .mode-card-icon {
+    font-size: 1.8rem;
+    margin-bottom: 0.6rem;
+  }
+
+  .mode-card-name {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.1rem;
+    color: var(--gold);
+    margin-bottom: 0.3rem;
+  }
+
+  .mode-card-desc {
+    font-size: 0.85rem;
+    color: var(--text-dim);
+    font-style: italic;
+    line-height: 1.4;
+  }
+
+  /* ===== UTILITY ===== */
+  .hidden { display: none !important; }
+
+  .nav-bar {
+    display: flex;
+    justify-content: space-around;
+    padding: 0.6rem;
+    border-top: 1px solid rgba(201,168,76,0.15);
+    background: rgba(0,0,0,0.3);
+    position: relative;
+    z-index: 2;
+  }
+
+  .nav-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-dim);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.62rem;
+    letter-spacing: 0.1em;
+    cursor: pointer;
+    padding: 0.4rem 0.8rem;
+    border-radius: 2px;
+    transition: color 0.2s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.2rem;
+  }
+  .nav-btn:hover { color: var(--gold); }
+  .nav-btn .nav-icon { font-size: 1rem; }
+
+  /* Message overlay */
+  .msg-overlay {
+    position: fixed;
+    bottom: 60px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: rgba(10,25,16,0.95);
+    border: 1px solid var(--gold-dim);
+    padding: 0.5rem 1.2rem;
+    border-radius: 3px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--cream);
+    letter-spacing: 0.05em;
+    opacity: 0;
+    transition: all 0.3s;
+    z-index: 200;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .msg-overlay.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* Accuracy flash */
+  .accuracy-flash {
+    position: fixed;
+    top: 50%;
+    right: 1rem;
+    transform: translateY(-50%);
+    font-family: 'Playfair Display', serif;
+    font-size: 1.2rem;
+    font-weight: 700;
+    opacity: 0;
+    transition: opacity 0.3s;
+    pointer-events: none;
+    z-index: 50;
+  }
+  .accuracy-flash.correct { color: var(--positive); }
+  .accuracy-flash.wrong { color: var(--negative); }
+  .accuracy-flash.show { opacity: 1; }
+
+  /* ===== ANDROID / MOBILE RESPONSIVE ===== */
+
+  /* Fluid card sizing — shrinks gracefully on small screens */
+  .card {
+    width: clamp(62px, 18vw, 88px);
+    height: clamp(88px, 25vw, 124px);
+  }
+  .card-corner .rank { font-size: clamp(0.8rem, 2.5vw, 1.2rem); }
+  .card-corner .suit  { font-size: clamp(0.65rem, 2vw, 1rem); }
+  .card-center { font-size: clamp(1.4rem, 5vw, 2.4rem); }
+
+  /* Small phones — anything under 400px wide */
+  @media (max-width: 400px) {
+    .game-header { padding: 0.5rem 0.8rem; }
+    .stat-chip { font-size: 0.62rem; }
+    .dealer-area, .player-area { padding: 0.6rem 0.8rem 0.3rem; }
+    .count-display { gap: 1rem; padding: 0.5rem 0.8rem; }
+    .count-value { font-size: 1.3rem; }
+    .action-btn { font-size: 0.95rem; padding: 0.65rem 0.4rem; min-width: 60px; }
+    .action-row { padding: 0.6rem 0.8rem; gap: 0.4rem; }
+    .dock-hint-area { padding: 0.6rem 1rem 0.5rem; gap: 1rem; }
+    .dock-action-letter { font-size: 1.8rem; }
+    .dock-action-primary { font-size: 1rem; }
+    .dock-nav { padding: 0.4rem 0.5rem; }
+    .dock-nav-btn { font-size: 0.55rem; padding: 0.35rem 0.5rem; }
+  }
+
+  /* Landscape phone — prioritize card visibility */
+  @media (max-height: 500px) and (orientation: landscape) {
+    .card {
+      width: clamp(50px, 12vw, 72px);
+      height: clamp(70px, 17vw, 100px);
+    }
+    .cards-row { min-height: 80px; }
+    .dealer-area, .player-area { padding: 0.4rem 1rem 0.2rem; }
+    .count-display { padding: 0.4rem 1rem; }
+    .action-row { padding: 0.5rem 1rem; }
+  }
+
+  /* Touch targets — minimum 44px tap area for all interactive elements */
+  @media (pointer: coarse) {
+    .action-btn { min-height: 48px; }
+    .dock-nav-btn { min-height: 44px; padding: 0.5rem 1rem; }
+    .back-btn { min-height: 40px; padding: 0.5rem 1rem; }
+    .opt-pill { min-height: 36px; padding: 0.45rem 0.8rem; }
+    .menu-btn { min-height: 52px; }
+    /* Bottom dock trigger bigger on touch devices */
+    .bottom-trigger { height: 32px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== HOME ===== -->
+<div id="home" class="screen active">
+  <div class="table-oval"></div>
+
+  <div class="logo-area">
+    <div class="logo-shark">CardShark</div>
+    <div class="logo-sub">Blackjack Counting Trainer</div>
+    <div class="card-suits">♠ ♥ ♦ ♣</div>
+  </div>
+
+  <div class="home-cards">
+    <div class="mini-card red" style="--rot:-8deg">
+      <div class="card-corner"><span class="rank">A</span><span class="suit">♥</span></div>
+      <div class="suit" style="font-size:1.8rem">♥</div>
+      <div class="card-corner bottom"><span class="rank">A</span><span class="suit">♥</span></div>
+    </div>
+    <div class="mini-card black-card" style="--rot:3deg">
+      <div class="card-corner"><span class="rank">K</span><span class="suit">♠</span></div>
+      <div class="suit" style="font-size:1.8rem">♠</div>
+      <div class="card-corner bottom"><span class="rank">K</span><span class="suit">♠</span></div>
+    </div>
+    <div class="mini-card red" style="--rot:-4deg">
+      <div class="card-corner"><span class="rank">7</span><span class="suit">♦</span></div>
+      <div class="suit" style="font-size:1.8rem">♦</div>
+      <div class="card-corner bottom"><span class="rank">7</span><span class="suit">♦</span></div>
+    </div>
+    <div class="mini-card black-card" style="--rot:7deg">
+      <div class="card-corner"><span class="rank">3</span><span class="suit">♣</span></div>
+      <div class="suit" style="font-size:1.8rem">♣</div>
+      <div class="card-corner bottom"><span class="rank">3</span><span class="suit">♣</span></div>
+    </div>
+  </div>
+
+  <button class="menu-btn primary" onclick="showScreen('mode-select')">Deal Me In</button>
+  <button class="menu-btn" onclick="showScreen('settings')">⚙ Settings</button>
+  <button class="menu-btn" onclick="showScreen('reference')">📖 Reference</button>
+  <button class="menu-btn" onclick="showScreen('stats')">📊 My Stats</button>
+</div>
+
+<!-- ===== MODE SELECT ===== -->
+<div id="mode-select" class="screen">
+  <div style="padding:1rem 1.2rem; border-bottom:1px solid rgba(201,168,76,0.15); display:flex; align-items:center; gap:1rem;">
+    <button class="back-btn" onclick="showScreen('home')">← Back</button>
+    <span style="font-family:'Playfair Display',serif; color:var(--gold); font-size:1.1rem;">Choose Your Game</span>
+  </div>
+
+  <div style="flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:2rem;">
+    <div class="mode-subtitle">Select training mode</div>
+
+    <div class="mode-cards">
+      <div class="mode-card" onclick="startGame('drill')">
+        <div class="mode-card-icon">🎯</div>
+        <div class="mode-card-name">Count Drill</div>
+        <div class="mode-card-desc">Cards flip. You count. Pure counting practice, no decisions.</div>
+      </div>
+      <div class="mode-card" onclick="startGame('strategy')">
+        <div class="mode-card-icon">📚</div>
+        <div class="mode-card-name">Strategy Drill</div>
+        <div class="mode-card-desc">Master hit/stand/double/split. Strategy hints always on.</div>
+      </div>
+      <div class="mode-card" onclick="startGame('full')">
+        <div class="mode-card-icon">🃏</div>
+        <div class="mode-card-name">Full Simulation</div>
+        <div class="mode-card-desc">Real blackjack with counting. All hints available.</div>
+      </div>
+      <div class="mode-card" onclick="startGame('shark')">
+        <div class="mode-card-icon">🦈</div>
+        <div class="mode-card-name">Shark Mode</div>
+        <div class="mode-card-desc">No hints. No help. Just you and the shoe. Casino rules.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== SETTINGS ===== -->
+<div id="settings" class="screen">
+  <div class="settings-header">
+    <button class="back-btn" onclick="showScreen('home')">← Back</button>
+    <div class="settings-title">Settings</div>
+  </div>
+
+  <!-- Game Setup -->
+  <div class="settings-section">
+    <div class="settings-section-title">Game Setup</div>
+    <div class="settings-row">
+      <div>
+        <div class="settings-label">Number of Decks</div>
+        <div class="settings-desc">Fewer decks = faster count swings</div>
+      </div>
+      <div class="option-group" id="deck-opts">
+        <button class="opt-pill" data-group="decks" data-val="1" onclick="setSetting('decks',1,this)">1</button>
+        <button class="opt-pill" data-group="decks" data-val="2" onclick="setSetting('decks',2,this)">2</button>
+        <button class="opt-pill selected" data-group="decks" data-val="6" onclick="setSetting('decks',6,this)">6</button>
+        <button class="opt-pill" data-group="decks" data-val="8" onclick="setSetting('decks',8,this)">8</button>
+      </div>
+    </div>
+    <div class="settings-row">
+      <div>
+        <div class="settings-label">Deal Speed</div>
+        <div class="settings-desc">How fast cards animate in</div>
+      </div>
+      <div class="option-group">
+        <button class="opt-pill" data-group="speed" onclick="setSetting('speed','slow',this)">Slow</button>
+        <button class="opt-pill selected" data-group="speed" onclick="setSetting('speed','medium',this)">Medium</button>
+        <button class="opt-pill" data-group="speed" onclick="setSetting('speed','fast',this)">Fast</button>
+        <button class="opt-pill" data-group="speed" onclick="setSetting('speed','brutal',this)">Brutal</button>
+      </div>
+    </div>
+    <div class="settings-row">
+      <div>
+        <div class="settings-label">Dealer Soft 17</div>
+        <div class="settings-desc">Affects some strategy decisions</div>
+      </div>
+      <div class="option-group">
+        <button class="opt-pill selected" data-group="soft17" onclick="setSetting('soft17','stand',this)">Stands</button>
+        <button class="opt-pill" data-group="soft17" onclick="setSetting('soft17','hit',this)">Hits</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Counting System -->
+  <div class="settings-section">
+    <div class="settings-section-title">Counting System</div>
+    <div class="settings-row">
+      <div>
+        <div class="settings-label">System</div>
+        <div class="settings-desc">Work up through levels as skill builds</div>
+      </div>
+      <div class="option-group">
+        <button class="opt-pill selected" data-group="system" onclick="setSetting('system','hilo',this)">Hi-Lo</button>
+        <button class="opt-pill" data-group="system" onclick="setSetting('system','ko',this)">KO</button>
+        <button class="opt-pill" data-group="system" onclick="setSetting('system','hiopt1',this)">Hi-Opt I</button>
+        <button class="opt-pill" data-group="system" onclick="setSetting('system','hiopt2',this)">Hi-Opt II</button>
+        <button class="opt-pill" data-group="system" onclick="setSetting('system','full',this)">Full</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Assistance Level -->
+  <div class="settings-section">
+    <div class="settings-section-title">Assistance Level</div>
+    <div class="settings-row">
+      <div>
+        <div class="settings-label">Mode</div>
+        <div class="settings-desc">How much the app helps with counting</div>
+      </div>
+      <div class="option-group">
+        <button class="opt-pill" data-group="assist" onclick="setSetting('assist','assist',this)">Assist</button>
+        <button class="opt-pill selected" data-group="assist" onclick="setSetting('assist','shadow',this)">Shadow</button>
+        <button class="opt-pill" data-group="assist" onclick="setSetting('assist','solo',this)">Solo</button>
+        <button class="opt-pill" data-group="assist" onclick="setSetting('assist','shark',this)">Shark</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Training Aids -->
+  <div class="settings-section">
+    <div class="settings-section-title">Training Aids</div>
+    <div class="settings-row">
+      <div>
+        <div class="settings-label">Hints Enabled</div>
+        <div class="settings-desc">Show hint dock at bottom of game screen</div>
+      </div>
+      <label class="toggle-switch">
+        <input type="checkbox" id="tog-hints-enabled" checked onchange="toggleHintsEnabled(this.checked)">
+        <span class="toggle-track"></span>
+      </label>
+    </div>
+    <div class="settings-row">
+      <div>
+        <div class="settings-label">Basic Strategy Hints</div>
+        <div class="settings-desc">Show correct action in hint dock</div>
+      </div>
+      <label class="toggle-switch">
+        <input type="checkbox" id="tog-strategy" checked onchange="toggleSetting('strategyHints',this.checked)">
+        <span class="toggle-track"></span>
+      </label>
+    </div>
+    <div class="settings-row">
+      <div>
+        <div class="settings-label">Deviation Hints</div>
+        <div class="settings-desc">Count-adjusted strategy changes</div>
+      </div>
+      <label class="toggle-switch">
+        <input type="checkbox" id="tog-deviation" onchange="toggleSetting('deviationHints',this.checked)">
+        <span class="toggle-track"></span>
+      </label>
+    </div>
+    <div class="settings-row">
+      <div>
+        <div class="settings-label">Hi-Lo Assist Counter</div>
+        <div class="settings-desc">App tracks running count — check yourself</div>
+      </div>
+      <label class="toggle-switch">
+        <input type="checkbox" id="tog-hiloassist" checked onchange="toggleSetting('hiloAssist',this.checked)">
+        <span class="toggle-track"></span>
+      </label>
+    </div>
+    <div class="settings-row">
+      <div>
+        <div class="settings-label">Count Confirmation</div>
+        <div class="settings-desc">When to show count accuracy</div>
+      </div>
+      <div class="option-group">
+        <button class="opt-pill" data-group="confirm" onclick="setSetting('confirm','immediate',this)">Immediate</button>
+        <button class="opt-pill selected" data-group="confirm" onclick="setSetting('confirm','round',this)">Per Round</button>
+        <button class="opt-pill" data-group="confirm" onclick="setSetting('confirm','never',this)">Never</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Display -->
+  <div class="settings-section">
+    <div class="settings-section-title">Display</div>
+    <div class="settings-row">
+      <div class="settings-label">Show Shoe Progress</div>
+      <label class="toggle-switch">
+        <input type="checkbox" id="tog-shoe" checked onchange="toggleSetting('showShoe',this.checked)">
+        <span class="toggle-track"></span>
+      </label>
+    </div>
+    <div class="settings-row">
+      <div class="settings-label">Show True Count</div>
+      <label class="toggle-switch">
+        <input type="checkbox" id="tog-true" checked onchange="toggleSetting('showTrue',this.checked)">
+        <span class="toggle-track"></span>
+      </label>
+    </div>
+    <div class="settings-row">
+      <div class="settings-label">Show Bet Signal</div>
+      <label class="toggle-switch">
+        <input type="checkbox" id="tog-bet" checked onchange="toggleSetting('showBet',this.checked)">
+        <span class="toggle-track"></span>
+      </label>
+    </div>
+  </div>
+
+  <div style="height:2rem;"></div>
+</div>
+
+<!-- ===== GAME ===== -->
+<div id="game" class="screen">
+  <div class="game-header">
+    <button class="back-btn" onclick="showScreen('home'); endGame()">← Exit</button>
+    <div class="game-title">CardShark</div>
+    <div class="header-stats">
+      <div class="stat-chip">Hand <span id="hand-num">0</span></div>
+      <div class="stat-chip">Win <span id="win-count">0</span></div>
+      <div class="stat-chip">Acc <span id="acc-display">—</span></div>
+
+    </div>
+  </div>
+
+  <!-- Dealer -->
+  <div class="dealer-area">
+    <div class="area-label">Dealer</div>
+    <div class="cards-row" id="dealer-cards"></div>
+    <div class="hand-total" id="dealer-total"></div>
+  </div>
+
+  <div class="table-divider"></div>
+
+  <!-- Player -->
+  <div class="player-area">
+    <div class="area-label">Your Hand</div>
+    <div class="cards-row" id="player-cards"></div>
+    <div class="hand-total" id="player-total"></div>
+  </div>
+
+  <!-- Hint Panel (inside game, shown/hidden by button) -->
+  <div class="hint-bar" id="hint-bar">
+    <div class="hint-content">
+      <div class="hint-section" id="hint-strategy-section">
+        <div class="hint-section-label">Basic Strategy</div>
+        <div class="hint-action" id="hint-action">—</div>
+        <div class="hint-action-label" id="hint-action-label">deal a hand</div>
+      </div>
+      <div class="hint-divider"></div>
+      <div class="hint-section" id="hint-deviation-section">
+        <div class="hint-section-label">Count Deviation</div>
+        <div class="hint-action deviation" id="hint-deviation">—</div>
+        <div class="hint-action-label" id="hint-deviation-label">no deviation at this count</div>
+      </div>
+      <div class="hint-divider"></div>
+      <div class="hint-section">
+        <div class="hint-section-label">Count Signal</div>
+        <div class="hint-action" id="hint-count-signal" style="color:var(--neutral)">—</div>
+        <div class="hint-action-label" id="hint-count-label">running count info</div>
+      </div>
+      <div class="hint-toggle-row">
+        <label class="hint-toggle-item">
+          <input type="checkbox" id="hint-tog-strategy" checked onchange="toggleHintStrategy(this.checked)">
+          Strategy hints
+        </label>
+        <label class="hint-toggle-item">
+          <input type="checkbox" id="hint-tog-deviation" onchange="toggleHintDeviation(this.checked)">
+          Deviations
+        </label>
+        <label class="hint-toggle-item">
+          <input type="checkbox" id="hint-tog-count" checked onchange="toggleHintCount(this.checked)">
+          Count assist
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- Count Display -->
+  <div class="count-display">
+    <div class="count-block">
+      <div class="count-label">Running</div>
+      <div class="count-value neutral" id="running-count">0</div>
+    </div>
+    <div class="count-block" id="true-count-block">
+      <div class="count-label">True</div>
+      <div class="count-value neutral" id="true-count">0.0</div>
+    </div>
+    <div class="shoe-bar-wrap">
+      <div class="shoe-bar-label">Shoe <span id="shoe-remaining"></span></div>
+      <div class="shoe-bar"><div class="shoe-fill" id="shoe-fill" style="width:100%"></div></div>
+    </div>
+    <div class="bet-signal bet-neutral" id="bet-signal">—</div>
+  </div>
+
+  <!-- Actions -->
+  <div class="action-row" id="action-row">
+    <button class="action-btn deal-btn" id="deal-btn" onclick="dealHand()">Deal</button>
+  </div>
+
+  <!-- Result Banner -->
+  <div class="result-banner" id="result-banner">
+    <div class="result-text" id="result-text">WIN</div>
+    <div class="result-sub" id="result-sub"></div>
+  </div>
+
+</div>
+
+<!-- ===== BOTTOM DOCK — hover at bottom of screen ===== -->
+<!-- Invisible trigger strip -->
+<div class="bottom-trigger" id="bottom-trigger"></div>
+
+<!-- The dock itself -->
+<div class="bottom-dock" id="bottom-dock">
+  <div class="dock-pull">▲ move cursor here for hints &amp; navigation</div>
+
+  <!-- Hint area — only shown on game screen when hints enabled -->
+  <div class="dock-hint-area" id="dock-hint-area">
+
+    <!-- Section header -->
+    <div style="width:100%; display:flex; align-items:center; gap:0.6rem; margin-bottom:0.5rem; padding-bottom:0.4rem; border-bottom:1px solid rgba(201,168,76,0.15);">
+      <span style="font-family:'IBM Plex Mono',monospace; font-size:0.6rem; letter-spacing:0.25em; text-transform:uppercase; color:var(--gold); background:rgba(201,168,76,0.12); border:1px solid var(--gold-dim); padding:0.2rem 0.6rem; border-radius:2px;">💡 STRATEGY HINT</span>
+      <span style="font-family:'IBM Plex Mono',monospace; font-size:0.58rem; color:var(--text-dim); letter-spacing:0.05em;">for your current hand</span>
+    </div>
+
+    <!-- Basic strategy block -->
+    <div style="display:flex; flex-direction:column; gap:0.1rem; min-width:120px;">
+      <div style="font-family:'IBM Plex Mono',monospace; font-size:0.58rem; letter-spacing:0.18em; text-transform:uppercase; color:var(--text-dim);">Best Action</div>
+      <div style="display:flex; align-items:baseline; gap:0.6rem;">
+        <div class="dock-action-letter" id="dock-action-letter">—</div>
+        <div>
+          <div class="dock-action-primary" id="dock-action-primary">deal a hand</div>
+          <div class="dock-action-sub" id="dock-action-sub">basic strategy</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="dock-divider"></div>
+
+    <!-- Deviation block -->
+    <div style="display:flex; flex-direction:column; gap:0.1rem; min-width:140px;">
+      <div style="font-family:'IBM Plex Mono',monospace; font-size:0.58rem; letter-spacing:0.18em; text-transform:uppercase; color:var(--text-dim);">Count Deviation</div>
+      <div style="display:flex; align-items:baseline; gap:0.6rem;">
+        <div class="dock-action-letter dev" id="dock-dev-letter">—</div>
+        <div>
+          <div class="dock-action-primary" id="dock-dev-primary">no deviation active</div>
+          <div class="dock-action-sub" id="dock-dev-sub">enable in settings</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="dock-divider"></div>
+
+    <!-- Count block -->
+    <div style="display:flex; flex-direction:column; gap:0.1rem;">
+      <div style="font-family:'IBM Plex Mono',monospace; font-size:0.58rem; letter-spacing:0.18em; text-transform:uppercase; color:var(--text-dim);">Count</div>
+      <div style="display:flex; gap:1.2rem; align-items:flex-end;">
+        <div class="dock-count-block">
+          <div class="dock-count-label">Running</div>
+          <div class="dock-count-val" id="dock-rc" style="color:var(--neutral)">0</div>
+        </div>
+        <div class="dock-count-block">
+          <div class="dock-count-label">True</div>
+          <div class="dock-count-val" id="dock-tc" style="color:var(--neutral)">0.0</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Nav row — always shown -->
+  <div class="dock-nav">
+    <button class="dock-nav-btn" onclick="showScreen('reference')">
+      <span class="nav-icon">📖</span>Reference
+    </button>
+    <button class="dock-nav-btn" onclick="showScreen('settings')">
+      <span class="nav-icon">⚙</span>Settings
+    </button>
+    <button class="dock-nav-btn" onclick="showScreen('stats')">
+      <span class="nav-icon">📊</span>Stats
+    </button>
+    <button class="dock-nav-btn" onclick="showScreen('home'); endGame()">
+      <span class="nav-icon">🏠</span>Home
+    </button>
+  </div>
+</div>
+
+<!-- ===== REFERENCE ===== -->
+<div id="reference" class="screen">
+  <div class="ref-header">
+    <button class="back-btn" onclick="showScreen('home')">← Back</button>
+    <div class="ref-title">Reference</div>
+  </div>
+
+  <div class="ref-tabs">
+    <button class="ref-tab active" onclick="showRefPanel('counting',this)">Counting Systems</button>
+    <button class="ref-tab" onclick="showRefPanel('hard',this)">Hard Totals</button>
+    <button class="ref-tab" onclick="showRefPanel('soft',this)">Soft Totals</button>
+    <button class="ref-tab" onclick="showRefPanel('pairs',this)">Pairs</button>
+    <button class="ref-tab" onclick="showRefPanel('deviations',this)">Deviations</button>
+  </div>
+
+  <!-- Counting Systems Panel -->
+  <div id="ref-counting" class="ref-panel active">
+    <div class="count-system-card">
+      <div class="count-system-name">Hi-Lo</div>
+      <div class="count-values">
+        <div class="cv-chip plus">2–6 → +1</div>
+        <div class="cv-chip zero">7–9 → 0</div>
+        <div class="cv-chip minus">10,J,Q,K,A → −1</div>
+      </div>
+      <div class="count-system-desc">The industry standard. Pairs cancel — a low and high card seen together net zero. Count &gt;+2: bet more. Count ≤0: bet minimum. Divide running count by decks remaining for true count.</div>
+    </div>
+    <div class="count-system-card">
+      <div class="count-system-name">KO — Knock Out</div>
+      <div class="count-values">
+        <div class="cv-chip plus">2–7 → +1</div>
+        <div class="cv-chip zero">8–9 → 0</div>
+        <div class="cv-chip minus">10,J,Q,K,A → −1</div>
+      </div>
+      <div class="count-system-desc">Same as Hi-Lo but 7s count as +1 instead of 0. Advantage: no true count conversion needed — running count alone is sufficient. Good step up from Hi-Lo.</div>
+    </div>
+    <div class="count-system-card">
+      <div class="count-system-name">Hi-Opt I</div>
+      <div class="count-values">
+        <div class="cv-chip plus">3,4,6,7 → +1</div>
+        <div class="cv-chip zero">2,5,8,9,A → 0</div>
+        <div class="cv-chip minus">10,J,Q,K → −1</div>
+      </div>
+      <div class="count-system-desc">Aces are removed from the count and tracked separately as a side count. More granular and accurate. Requires maintaining two simultaneous mental counts — real cognitive load increase.</div>
+    </div>
+    <div class="count-system-card">
+      <div class="count-system-name">Hi-Opt II</div>
+      <div class="count-values">
+        <div class="cv-chip plus">2,3,6,7 → +1</div>
+        <div class="cv-chip plus" style="background:rgba(76,175,136,0.25)">4,5 → +2</div>
+        <div class="cv-chip zero">8,9,A → 0</div>
+        <div class="cv-chip minus">10,J,Q,K → −2</div>
+      </div>
+      <div class="count-system-desc">Highest accuracy, highest difficulty. Multi-level values (+2/−2) require more mental math. Serious commitment. Work up to this after Hi-Opt I feels natural.</div>
+    </div>
+    <div class="count-system-card">
+      <div class="count-system-name">Full Composition — Shark Mode</div>
+      <div class="count-values">
+        <div class="cv-chip zero">Track every card played by value</div>
+      </div>
+      <div class="count-system-desc">Not a running number — a living picture of what remains in the shoe. Build a complete mental model of remaining card distribution. This is what pinochle and spades training built toward. The composition tracker panel shows cards played to verify your mental model.</div>
+    </div>
+  </div>
+
+  <!-- Hard Totals Panel -->
+  <div id="ref-hard" class="ref-panel">
+    <p style="font-family:'IBM Plex Mono',monospace; font-size:0.65rem; color:var(--text-dim); margin-bottom:0.8rem; letter-spacing:0.1em;">H=Hit &nbsp; S=Stand &nbsp; D=Double &nbsp; Colors show action type</p>
+    <table class="ref-table" id="hard-table">
+      <thead>
+        <tr><th>Hand</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th><th>A</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <!-- Soft Totals Panel -->
+  <div id="ref-soft" class="ref-panel">
+    <p style="font-family:'IBM Plex Mono',monospace; font-size:0.65rem; color:var(--text-dim); margin-bottom:0.8rem; letter-spacing:0.1em;">H=Hit &nbsp; S=Stand &nbsp; D=Double</p>
+    <table class="ref-table" id="soft-table">
+      <thead>
+        <tr><th>Hand</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th><th>A</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <!-- Pairs Panel -->
+  <div id="ref-pairs" class="ref-panel">
+    <p style="font-family:'IBM Plex Mono',monospace; font-size:0.65rem; color:var(--text-dim); margin-bottom:0.8rem; letter-spacing:0.1em;">SP=Split &nbsp; H=Hit &nbsp; D=Double &nbsp; S=Stand</p>
+    <table class="ref-table" id="pairs-table">
+      <thead>
+        <tr><th>Pair</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th><th>A</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <!-- Deviations Panel -->
+  <div id="ref-deviations" class="ref-panel">
+    <div style="font-family:'IBM Plex Mono',monospace; font-size:0.65rem; color:var(--text-dim); margin-bottom:1rem; line-height:1.8; letter-spacing:0.05em;">
+      When the count shifts significantly, basic strategy changes. These are called indices or deviations.
+    </div>
+    <div id="deviations-list"></div>
+  </div>
+
+  <div style="height:2rem;"></div>
+</div>
+
+<!-- ===== STATS ===== -->
+<div id="stats" class="screen">
+  <div class="ref-header">
+    <button class="back-btn" onclick="showScreen('home')">← Back</button>
+    <div class="ref-title">My Stats</div>
+  </div>
+
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-big" id="stat-hands">0</div>
+      <div class="stat-name">Hands Played</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-big" id="stat-wins">0</div>
+      <div class="stat-name">Wins</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-big" id="stat-accuracy">—</div>
+      <div class="stat-name">Strategy Acc.</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-big" id="stat-sessions">0</div>
+      <div class="stat-name">Sessions</div>
+    </div>
+  </div>
+
+  <div class="session-history">
+    <div class="history-header">Recent Sessions</div>
+    <div id="history-list">
+      <div class="history-row" style="justify-content:center; color:var(--text-dim); font-style:italic;">No sessions yet — deal some hands!</div>
+    </div>
+  </div>
+
+  <div style="height:1rem;"></div>
+</div>
+
+<!-- hint bar is now inside #game div -->
+
+<!-- Message overlay -->
+<div class="msg-overlay" id="msg-overlay"></div>
+<div class="accuracy-flash" id="accuracy-flash"></div>
+
+<script>
+// ===== STATE =====
+const settings = {
+  decks: 6,
+  speed: 'medium',
+  soft17: 'stand',
+  system: 'hilo',
+  assist: 'shadow',
+  strategyHints: true,
+  deviationHints: false,
+  hiloAssist: true,
+  confirm: 'round',
+  showShoe: true,
+  showTrue: true,
+  showBet: true
+};
+
+const gameState = {
+  shoe: [],
+  runningCount: 0,
+  handNum: 0,
+  wins: 0,
+  losses: 0,
+  pushes: 0,
+  playerHand: [],
+  dealerHand: [],
+  gamePhase: 'idle', // idle, player, dealer, result
+  strategyDecisions: { correct: 0, total: 0 },
+  currentMode: 'full',
+  sessions: []
+};
+
+const stats = loadStats();
+
+// ===== DECK / CARD LOGIC =====
+const RANKS = ['2','3','4','5','6','7','8','9','10','J','Q','K','A'];
+const SUITS = ['♠','♥','♦','♣'];
+
+function buildDeck() {
+  const deck = [];
+  for (const suit of SUITS) {
+    for (const rank of RANKS) {
+      deck.push({ rank, suit, color: (suit==='♥'||suit==='♦') ? 'red' : 'black' });
+    }
+  }
+  return deck;
+}
+
+function buildShoe(numDecks) {
+  let shoe = [];
+  for (let i = 0; i < numDecks; i++) shoe = shoe.concat(buildDeck());
+  return shuffle(shoe);
+}
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function cardValue(rank) {
+  if (['J','Q','K'].includes(rank)) return 10;
+  if (rank === 'A') return 11;
+  return parseInt(rank);
+}
+
+function handTotal(hand) {
+  let total = 0, aces = 0;
+  for (const c of hand) {
+    total += cardValue(c.rank);
+    if (c.rank === 'A') aces++;
+  }
+  while (total > 21 && aces > 0) { total -= 10; aces--; }
+  return total;
+}
+
+function isSoft(hand) {
+  let total = 0, aces = 0;
+  for (const c of hand) {
+    total += cardValue(c.rank);
+    if (c.rank === 'A') aces++;
+  }
+  // Soft if an ace is still counted as 11
+  return aces > 0 && total <= 21 && (total - 10) >= 1;
+}
+
+function isBlackjack(hand) {
+  return hand.length === 2 && handTotal(hand) === 21;
+}
+
+// ===== COUNT SYSTEMS =====
+function countValue(card, system) {
+  const rank = card.rank;
+  const val = cardValue(rank);
+  switch(system) {
+    case 'hilo':
+      if (val >= 2 && val <= 6) return 1;
+      if (val >= 7 && val <= 9) return 0;
+      return -1; // 10,J,Q,K,A
+
+    case 'ko':
+      // Same as hi-lo but 7 = +1
+      if (val >= 2 && val <= 7) return 1;
+      if (val >= 8 && val <= 9) return 0;
+      return -1;
+
+    case 'hiopt1':
+      if ([3,4,6,7].includes(val)) return 1;
+      if (val === 10 || ['J','Q','K'].includes(rank)) return -1;
+      return 0; // 2,5,8,9,A = 0
+
+    case 'hiopt2':
+      if ([2,3,6,7].includes(val)) return 1;
+      if ([4,5].includes(val)) return 2;
+      if (val === 10 || ['J','Q','K'].includes(rank)) return -2;
+      return 0; // 8,9,A = 0
+
+    case 'full':
+      return 0; // full composition tracking, no running count
+  }
+  return 0;
+}
+
+function updateRunningCount(card) {
+  const cv = countValue(card, settings.system);
+  gameState.runningCount += cv;
+  updateCountDisplay();
+}
+
+function trueCount() {
+  const cardsUsed = (settings.decks * 52) - gameState.shoe.length;
+  const decksUsed = cardsUsed / 52;
+  const decksRemaining = Math.max(0.5, settings.decks - decksUsed);
+  return gameState.runningCount / decksRemaining;
+}
+
+// ===== BASIC STRATEGY =====
+// Returns recommended action string
+function basicStrategy(playerHand, dealerUpcard) {
+  const pTotal = handTotal(playerHand);
+  const soft = isSoft(playerHand);
+  const dVal = cardValue(dealerUpcard.rank);
+  const dIdx = dVal === 11 ? 9 : dVal - 2; // index 0=2, 1=3...8=10, 9=A
+
+  // Pairs
+  if (playerHand.length === 2 && playerHand[0].rank === playerHand[1].rank) {
+    const pairRank = playerHand[0].rank;
+    const pairVal = cardValue(pairRank);
+    const pairs = {
+      2:  ['SP','SP','SP','SP','SP','SP','H', 'H', 'H', 'H'],
+      3:  ['SP','SP','SP','SP','SP','SP','H', 'H', 'H', 'H'],
+      4:  ['H', 'H', 'H', 'SP','SP','H', 'H', 'H', 'H', 'H'],
+      5:  ['D', 'D', 'D', 'D', 'D', 'D', 'D', 'D', 'H', 'H'],
+      6:  ['SP','SP','SP','SP','SP','H', 'H', 'H', 'H', 'H'],
+      7:  ['SP','SP','SP','SP','SP','SP','H', 'H', 'H', 'H'],
+      8:  ['SP','SP','SP','SP','SP','SP','SP','SP','SP','SP'],
+      9:  ['SP','SP','SP','SP','SP','S', 'SP','SP','S', 'S'],
+      10: ['S', 'S', 'S', 'S', 'S', 'S', 'S', 'S', 'S', 'S'],
+      11: ['SP','SP','SP','SP','SP','SP','SP','SP','SP','SP'] // Aces
+    };
+    const key = pairRank === 'A' ? 11 : pairVal;
+    if (pairs[key]) return pairs[key][dIdx] || 'H';
+  }
+
+  // Soft totals
+  if (soft && pTotal >= 13 && pTotal <= 21) {
+    const softTable = {
+      13: ['H','H','H','D','D','H','H','H','H','H'],
+      14: ['H','H','H','D','D','H','H','H','H','H'],
+      15: ['H','H','D','D','D','H','H','H','H','H'],
+      16: ['H','H','D','D','D','H','H','H','H','H'],
+      17: ['H','D','D','D','D','H','H','H','H','H'],
+      18: ['S','D','D','D','D','S','S','H','H','H'],
+      19: ['S','S','S','S','S','S','S','S','S','S'],
+      20: ['S','S','S','S','S','S','S','S','S','S'],
+      21: ['S','S','S','S','S','S','S','S','S','S']
+    };
+    if (softTable[pTotal]) return softTable[pTotal][dIdx] || 'S';
+  }
+
+  // Hard totals
+  const hardTable = {
+    4:  ['H','H','H','H','H','H','H','H','H','H'],
+    5:  ['H','H','H','H','H','H','H','H','H','H'],
+    6:  ['H','H','H','H','H','H','H','H','H','H'],
+    7:  ['H','H','H','H','H','H','H','H','H','H'],
+    8:  ['H','H','H','H','H','H','H','H','H','H'],
+    9:  ['H','D','D','D','D','H','H','H','H','H'],
+    10: ['D','D','D','D','D','D','D','D','H','H'],
+    11: ['D','D','D','D','D','D','D','D','D','H'],
+    12: ['H','H','S','S','S','H','H','H','H','H'],
+    13: ['S','S','S','S','S','H','H','H','H','H'],
+    14: ['S','S','S','S','S','H','H','H','H','H'],
+    15: ['S','S','S','S','S','H','H','H','H','H'],
+    16: ['S','S','S','S','S','H','H','H','H','H'],
+    17: ['S','S','S','S','S','S','S','S','S','S'],
+    18: ['S','S','S','S','S','S','S','S','S','S'],
+    19: ['S','S','S','S','S','S','S','S','S','S'],
+    20: ['S','S','S','S','S','S','S','S','S','S'],
+    21: ['S','S','S','S','S','S','S','S','S','S']
+  };
+  const key = Math.min(Math.max(pTotal, 4), 21);
+  return (hardTable[key] && hardTable[key][dIdx]) || (pTotal >= 17 ? 'S' : 'H');
+}
+
+// Deviation check — returns modified action or null if no deviation
+function deviationAction(playerHand, dealerUpcard) {
+  const tc = trueCount();
+  const pTotal = handTotal(playerHand);
+  const dVal = cardValue(dealerUpcard.rank);
+
+  // Key indices (illustrative set — most important deviations)
+  // Format: [playerTotal, dealerVal, normalAction, deviationAction, countThreshold, direction]
+  const deviations = [
+    // Insurance: TC >= 3, always take it
+    // 16 vs 10: hit normally, stand at TC >= 0
+    [16, 10, 'H', 'S', 0, '>='],
+    // 15 vs 10: hit normally, stand at TC >= 4
+    [15, 10, 'H', 'S', 4, '>='],
+    // 12 vs 2: hit normally, stand at TC >= 3
+    [12, 2, 'H', 'S', 3, '>='],
+    // 12 vs 3: hit normally, stand at TC >= 2
+    [12, 3, 'H', 'S', 2, '>='],
+    // 10 vs A: double normally hit, at TC >= 4 double
+    [10, 11, 'H', 'D', 4, '>='],
+    // 9 vs 2: hit normally, at TC >= 1 double
+    [9, 2, 'H', 'D', 1, '>='],
+    // 10 vs 10: normally hit, at TC >= 4 double
+    [10, 10, 'H', 'D', 4, '>='],
+  ];
+
+  for (const [pt, dv, norm, dev, threshold, dir] of deviations) {
+    if (pTotal === pt && dVal === dv) {
+      if (dir === '>=' && tc >= threshold) return dev;
+      if (dir === '<=' && tc <= threshold) return dev;
+    }
+  }
+  return null;
+}
+
+function actionLabel(action) {
+  const labels = { H:'Hit', S:'Stand', D:'Double Down', SP:'Split', SU:'Surrender' };
+  return labels[action] || action;
+}
+
+// ===== UI RENDERING =====
+function renderCard(card, faceDown=false) {
+  const div = document.createElement('div');
+  div.className = `card ${faceDown ? 'face-down' : (card.color === 'red' ? 'red' : 'black-card')}`;
+  if (!faceDown) {
+    div.innerHTML = `
+      <div class="card-corner">
+        <span class="rank">${card.rank}</span>
+        <span class="suit">${card.suit}</span>
+      </div>
+      <div class="card-center">${card.suit}</div>
+      <div class="card-corner bottom">
+        <span class="rank">${card.rank}</span>
+        <span class="suit">${card.suit}</span>
+      </div>`;
+  }
+  return div;
+}
+
+function renderHand(hand, containerId, hideSecond=false) {
+  const container = document.getElementById(containerId);
+  container.innerHTML = '';
+  hand.forEach((card, i) => {
+    const faceDown = hideSecond && i === 1;
+    const cardEl = renderCard(card, faceDown);
+    // Stagger animation
+    cardEl.style.animationDelay = `${i * 0.08}s`;
+    cardEl.style.opacity = '0';
+    setTimeout(() => { cardEl.style.opacity = '1'; }, 10);
+    container.appendChild(cardEl);
+  });
+}
+
+function updateTotalDisplay(hand, elId, hide=false) {
+  const el = document.getElementById(elId);
+  if (hide || hand.length === 0) { el.innerHTML = ''; return; }
+  const total = handTotal(hand);
+  const soft = isSoft(hand);
+  const bj = isBlackjack(hand);
+  let cls = '';
+  let label = '';
+  if (total > 21) { cls = 'bust'; label = '💥 Bust'; }
+  else if (bj) { cls = 'blackjack'; label = '✦ Blackjack'; }
+  else { label = `<span class="total-num">${total}</span>${soft ? '<span class="soft-label">soft</span>' : ''}`; }
+  el.className = `hand-total ${cls}`;
+  el.innerHTML = cls === 'bust' ? `<span class="total-num">💥 Bust</span>` :
+                 cls === 'blackjack' ? `<span class="total-num">✦ Blackjack</span>` :
+                 label;
+}
+
+function updateCountDisplay() {
+  const rc = gameState.runningCount;
+  const rcEl = document.getElementById('running-count');
+  rcEl.textContent = rc > 0 ? `+${rc}` : rc;
+  rcEl.className = `count-value ${rc > 0 ? 'positive' : rc < 0 ? 'negative' : 'neutral'} bump`;
+  setTimeout(() => rcEl.classList.remove('bump'), 200);
+
+  const tc = trueCount().toFixed(1);
+  const tcEl = document.getElementById('true-count');
+  tcEl.textContent = parseFloat(tc) > 0 ? `+${tc}` : tc;
+  tcEl.className = `count-value ${parseFloat(tc) > 0 ? 'positive' : parseFloat(tc) < 0 ? 'negative' : 'neutral'}`;
+
+  document.getElementById('true-count-block').style.display =
+    settings.showTrue ? 'flex' : 'none';
+
+  // Shoe progress
+  const total = settings.decks * 52;
+  const remaining = gameState.shoe.length;
+  const pct = (remaining / total) * 100;
+  document.getElementById('shoe-fill').style.width = pct + '%';
+  document.getElementById('shoe-remaining').textContent =
+    `(${Math.ceil(remaining/52)} decks left)`;
+
+  // Bet signal
+  const betEl = document.getElementById('bet-signal');
+  if (settings.showBet) {
+    const tcNum = parseFloat(tc);
+    if (tcNum >= 2) {
+      betEl.textContent = '▲ BET MORE';
+      betEl.className = 'bet-signal bet-more';
+    } else if (tcNum <= 0) {
+      betEl.textContent = '▼ BET MIN';
+      betEl.className = 'bet-signal bet-min';
+    } else {
+      betEl.textContent = '— NEUTRAL';
+      betEl.className = 'bet-signal bet-neutral';
+    }
+    betEl.style.display = '';
+  } else {
+    betEl.style.display = 'none';
+  }
+
+  // Update hint bar count section
+  updateHintBar();
+}
+
+function updateHintBar() {
+  // Update dock elements
+  const rc = gameState.runningCount;
+  const tc = trueCount();
+
+  // Count values always update
+  const rcEl = document.getElementById('dock-rc');
+  const tcEl = document.getElementById('dock-tc');
+  if (rcEl) {
+    rcEl.textContent = rc > 0 ? `+${rc}` : `${rc}`;
+    rcEl.style.color = rc > 0 ? 'var(--positive)' : rc < 0 ? 'var(--negative)' : 'var(--neutral)';
+  }
+  if (tcEl) {
+    tcEl.textContent = (tc > 0 ? '+' : '') + tc.toFixed(1);
+    tcEl.style.color = tc > 0 ? 'var(--positive)' : tc < 0 ? 'var(--negative)' : 'var(--neutral)';
+  }
+
+  // Only compute strategy hint if we're in player phase with a live hand
+  const dealerUp = gameState.dealerHand && gameState.dealerHand[0];
+  const playerHand = gameState.playerHand;
+  const inPlayerPhase = gameState.gamePhase === 'player';
+
+  const letterEl = document.getElementById('dock-action-letter');
+  const primaryEl = document.getElementById('dock-action-primary');
+  const subEl = document.getElementById('dock-action-sub');
+  const devLetterEl = document.getElementById('dock-dev-letter');
+  const devPrimaryEl = document.getElementById('dock-dev-primary');
+  const devSubEl = document.getElementById('dock-dev-sub');
+
+  if (!inPlayerPhase || !dealerUp || !playerHand || playerHand.length < 2) {
+    if (letterEl) { letterEl.textContent = '—'; letterEl.className = 'dock-action-letter'; }
+    if (primaryEl) primaryEl.textContent = 'deal a hand';
+    if (subEl) subEl.textContent = 'basic strategy';
+    if (devLetterEl) { devLetterEl.textContent = '—'; }
+    if (devPrimaryEl) devPrimaryEl.textContent = 'no deviation';
+    if (devSubEl) devSubEl.textContent = 'count deviation';
+    return;
+  }
+
+  // Compute basic strategy action
+  const action = basicStrategy(playerHand, dealerUp);
+  if (letterEl) {
+    letterEl.textContent = action;
+    letterEl.className = 'dock-action-letter';
+  }
+  if (primaryEl) primaryEl.textContent = actionLabel(action);
+  if (subEl) subEl.textContent = `vs dealer ${dealerUp.rank}`;
+
+  // Compute deviation
+  const dev = settings.deviationHints ? deviationAction(playerHand, dealerUp) : null;
+  if (dev) {
+    if (devLetterEl) { devLetterEl.textContent = dev; devLetterEl.className = 'dock-action-letter dev'; }
+    if (devPrimaryEl) devPrimaryEl.textContent = `${actionLabel(dev)} (deviation)`;
+    if (devSubEl) devSubEl.textContent = `TC ${tc > 0 ? '+' : ''}${tc.toFixed(1)}`;
+  } else {
+    if (devLetterEl) { devLetterEl.textContent = '—'; devLetterEl.className = 'dock-action-letter dev'; }
+    if (devPrimaryEl) devPrimaryEl.textContent = 'no deviation';
+    if (devSubEl) devSubEl.textContent = 'count deviation';
+  }
+}
+
+// ===== GAME LOGIC =====
+function drawCard() {
+  if (gameState.shoe.length < 15) {
+    // Reshuffle
+    gameState.shoe = buildShoe(settings.decks);
+    gameState.runningCount = 0;
+    showMessage('♻ Shoe reshuffled');
+  }
+  return gameState.shoe.pop();
+}
+
+function dealHand() {
+  if (gameState.gamePhase !== 'idle') return;
+
+  gameState.handNum++;
+  gameState.playerHand = [];
+  gameState.dealerHand = [];
+  document.getElementById('result-banner').classList.remove('show');
+
+  // Deal 2 to player, 2 to dealer (alternating)
+  const p1 = drawCard();
+  const d1 = drawCard();
+  const p2 = drawCard();
+  const d2 = drawCard();
+
+  gameState.playerHand = [p1, p2];
+  gameState.dealerHand = [d1, d2];
+
+  // Update counts for visible cards (p1, d1, p2 — d2 is face down)
+  updateRunningCount(p1);
+  updateRunningCount(d1);
+  updateRunningCount(p2);
+  // d2 counted when revealed
+
+  renderHand(gameState.playerHand, 'player-cards');
+  renderHand(gameState.dealerHand, 'dealer-cards', true); // hide dealer hole card
+
+  updateTotalDisplay(gameState.playerHand, 'player-total');
+  updateTotalDisplay([], 'dealer-total', true);
+
+  document.getElementById('hand-num').textContent = gameState.handNum;
+
+  // Check for blackjack
+  if (isBlackjack(gameState.playerHand)) {
+    revealDealerCard();
+    if (isBlackjack(gameState.dealerHand)) {
+      endHand('push', 'Both have Blackjack');
+    } else {
+      endHand('blackjack', 'Blackjack! ✦ Pays 3:2');
+    }
+    return;
+  }
+
+  gameState.gamePhase = 'player';
+  setPlayerActions();
+  updateHintBar();
+}
+
+function setPlayerActions() {
+  const row = document.getElementById('action-row');
+  const total = handTotal(gameState.playerHand);
+  const canDouble = gameState.playerHand.length === 2;
+  const canSplit = gameState.playerHand.length === 2 &&
+    gameState.playerHand[0].rank === gameState.playerHand[1].rank;
+
+  row.innerHTML = `
+    <button class="action-btn" onclick="playerHit()">Hit</button>
+    <button class="action-btn" onclick="playerStand()">Stand</button>
+    ${canDouble ? '<button class="action-btn" onclick="playerDouble()">Double</button>' : ''}
+    ${canSplit ? '<button class="action-btn" onclick="playerSplit()">Split</button>' : ''}
+  `;
+}
+
+function playerHit() {
+  if (gameState.gamePhase !== 'player') return;
+  trackStrategyDecision('H');
+
+  const card = drawCard();
+  gameState.playerHand.push(card);
+  updateRunningCount(card);
+  renderHand(gameState.playerHand, 'player-cards');
+  updateTotalDisplay(gameState.playerHand, 'player-total');
+
+  if (handTotal(gameState.playerHand) > 21) {
+    revealDealerCard();
+    endHand('lose', 'Bust');
+    return;
+  }
+  if (handTotal(gameState.playerHand) === 21) {
+    playerStand(); // auto-stand on 21
+    return;
+  }
+  setPlayerActions();
+  updateHintBar();
+}
+
+function playerStand() {
+  if (gameState.gamePhase !== 'player') return;
+  trackStrategyDecision('S');
+  gameState.gamePhase = 'dealer';
+  revealDealerCard();
+  dealerPlay();
+}
+
+function playerDouble() {
+  if (gameState.gamePhase !== 'player') return;
+  trackStrategyDecision('D');
+
+  const card = drawCard();
+  gameState.playerHand.push(card);
+  updateRunningCount(card);
+  renderHand(gameState.playerHand, 'player-cards');
+  updateTotalDisplay(gameState.playerHand, 'player-total');
+
+  gameState.gamePhase = 'dealer';
+  revealDealerCard();
+
+  if (handTotal(gameState.playerHand) > 21) {
+    endHand('lose', 'Bust on double');
+    return;
+  }
+  dealerPlay();
+}
+
+function playerSplit() {
+  trackStrategyDecision('SP');
+  showMessage('Split coming in Phase 2!');
+}
+
+function revealDealerCard() {
+  updateRunningCount(gameState.dealerHand[1]); // count the hole card now
+  renderHand(gameState.dealerHand, 'dealer-cards', false);
+  updateTotalDisplay(gameState.dealerHand, 'dealer-total');
+}
+
+function dealerPlay() {
+  const dealerDraw = () => {
+    const dTotal = handTotal(gameState.dealerHand);
+    const dSoft = isSoft(gameState.dealerHand);
+    const mustHit = dTotal < 17 ||
+      (settings.soft17 === 'hit' && dTotal === 17 && dSoft);
+
+    if (mustHit) {
+      const card = drawCard();
+      gameState.dealerHand.push(card);
+      updateRunningCount(card);
+      renderHand(gameState.dealerHand, 'dealer-cards');
+      updateTotalDisplay(gameState.dealerHand, 'dealer-total');
+
+      const delay = settings.speed === 'slow' ? 800 :
+                    settings.speed === 'fast' ? 250 :
+                    settings.speed === 'brutal' ? 100 : 450;
+      setTimeout(dealerDraw, delay);
+    } else {
+      resolveHand();
+    }
+  };
+
+  const delay = settings.speed === 'slow' ? 600 :
+                settings.speed === 'fast' ? 200 :
+                settings.speed === 'brutal' ? 80 : 350;
+  setTimeout(dealerDraw, delay);
+}
+
+function resolveHand() {
+  const pTotal = handTotal(gameState.playerHand);
+  const dTotal = handTotal(gameState.dealerHand);
+  const pBust = pTotal > 21;
+  const dBust = dTotal > 21;
+
+  if (pBust) { endHand('lose', `Player bust (${pTotal})`); return; }
+  if (dBust) { endHand('win', `Dealer bust (${dTotal})`); return; }
+  if (pTotal > dTotal) { endHand('win', `${pTotal} vs ${dTotal}`); return; }
+  if (pTotal < dTotal) { endHand('lose', `${pTotal} vs ${dTotal}`); return; }
+  endHand('push', `Both ${pTotal}`);
+}
+
+function endHand(outcome, subText) {
+  gameState.gamePhase = 'result';
+
+  const banner = document.getElementById('result-banner');
+  const resultText = document.getElementById('result-text');
+  const resultSub = document.getElementById('result-sub');
+
+  const outcomes = {
+    win:       { text:'WIN',       cls:'win',          sound: '✦' },
+    lose:      { text:'LOSE',      cls:'lose',         sound: '✗' },
+    push:      { text:'PUSH',      cls:'push',         sound: '=' },
+    blackjack: { text:'BLACKJACK', cls:'blackjack-win',sound: '✦' }
+  };
+
+  const o = outcomes[outcome];
+  resultText.textContent = o.text;
+  resultText.className = `result-text ${o.cls}`;
+  resultSub.textContent = subText;
+  banner.classList.add('show');
+
+  if (outcome === 'win' || outcome === 'blackjack') gameState.wins++;
+  else if (outcome === 'lose') gameState.losses++;
+  else gameState.pushes++;
+
+  document.getElementById('win-count').textContent = gameState.wins;
+
+  // Update accuracy display
+  if (gameState.strategyDecisions.total > 0) {
+    const acc = Math.round((gameState.strategyDecisions.correct / gameState.strategyDecisions.total) * 100);
+    document.getElementById('acc-display').textContent = acc + '%';
+  }
+
+  // Reset for next hand
+  const delay = settings.speed === 'brutal' ? 800 : settings.speed === 'fast' ? 1200 : 1800;
+  setTimeout(() => {
+    banner.classList.remove('show');
+    gameState.gamePhase = 'idle';
+    document.getElementById('action-row').innerHTML =
+      '<button class="action-btn deal-btn" id="deal-btn" onclick="dealHand()">Deal</button>';
+    updateHintBar();
+  }, delay);
+
+  saveStats();
+}
+
+function trackStrategyDecision(playerAction) {
+  if (!settings.strategyHints || gameState.dealerHand.length < 1) return;
+  const correct = basicStrategy(gameState.playerHand, gameState.dealerHand[0]);
+  gameState.strategyDecisions.total++;
+
+  // Check deviation override
+  const dev = deviationAction(gameState.playerHand, gameState.dealerHand[0]);
+  const expected = (settings.deviationHints && dev) ? dev : correct;
+
+  if (playerAction === expected) {
+    gameState.strategyDecisions.correct++;
+    if (settings.confirm === 'immediate') flashAccuracy(true);
+  } else {
+    if (settings.confirm === 'immediate') flashAccuracy(false);
+  }
+}
+
+function flashAccuracy(correct) {
+  const el = document.getElementById('accuracy-flash');
+  el.textContent = correct ? '✓' : '✗';
+  el.className = `accuracy-flash ${correct ? 'correct' : 'wrong'} show`;
+  setTimeout(() => el.classList.remove('show'), 800);
+}
+
+function endGame() {
+  // Save session
+  if (gameState.handNum > 0) {
+    const acc = gameState.strategyDecisions.total > 0
+      ? Math.round((gameState.strategyDecisions.correct / gameState.strategyDecisions.total) * 100)
+      : null;
+    stats.sessions.unshift({
+      date: new Date().toLocaleDateString(),
+      hands: gameState.handNum,
+      wins: gameState.wins,
+      losses: gameState.losses,
+      accuracy: acc,
+      system: settings.system
+    });
+    if (stats.sessions.length > 20) stats.sessions.pop();
+    stats.totalHands = (stats.totalHands || 0) + gameState.handNum;
+    stats.totalWins = (stats.totalWins || 0) + gameState.wins;
+    if (acc !== null) {
+      stats.accuracyHistory = stats.accuracyHistory || [];
+      stats.accuracyHistory.push(acc);
+    }
+    saveStats();
+  }
+
+  // Reset game state
+  gameState.runningCount = 0;
+  gameState.handNum = 0;
+  gameState.wins = 0;
+  gameState.losses = 0;
+  gameState.pushes = 0;
+  gameState.playerHand = [];
+  gameState.dealerHand = [];
+  gameState.gamePhase = 'idle';
+  gameState.strategyDecisions = { correct: 0, total: 0 };
+}
+
+// ===== SETTINGS HANDLERS =====
+function setSetting(key, val, btn) {
+  settings[key] = val;
+  // Update pills in group
+  const group = btn.dataset.group;
+  document.querySelectorAll(`[data-group="${group}"]`).forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  // If shark mode, lock hints
+  if (key === 'assist' && val === 'shark') {
+    settings.strategyHints = false;
+    settings.deviationHints = false;
+  }
+}
+
+function toggleSetting(key, val) {
+  settings[key] = val;
+}
+
+function toggleHintStrategy(val) {
+  settings.strategyHints = val;
+  document.getElementById('tog-strategy').checked = val;
+}
+function toggleHintDeviation(val) {
+  settings.deviationHints = val;
+  document.getElementById('tog-deviation').checked = val;
+}
+function toggleHintCount(val) {
+  settings.hiloAssist = val;
+  document.getElementById('tog-hiloassist').checked = val;
+}
+
+// ===== HINTS ENABLED TOGGLE =====
+function toggleHintsEnabled(val) {
+  settings.hintsEnabled = val;
+  const dock = document.getElementById('bottom-dock');
+  const hintArea = document.getElementById('dock-hint-area');
+  if (dock && hintArea) {
+    hintArea.style.display = val ? '' : 'none';
+  }
+}
+
+// ===== SCREEN NAVIGATION =====
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+
+  if (id === 'game') {
+    // Init shoe if needed
+    if (gameState.shoe.length === 0) {
+      gameState.shoe = buildShoe(settings.decks);
+    }
+    updateCountDisplay();
+  }
+
+  if (id === 'stats') renderStats();
+  if (id === 'reference') buildReferenceTables();
+}
+
+function startGame(mode) {
+  gameState.currentMode = mode;
+  gameState.shoe = buildShoe(settings.decks);
+  gameState.runningCount = 0;
+
+  // Mode-specific settings
+  if (mode === 'drill') {
+    // Count drill — just flip cards
+  } else if (mode === 'strategy') {
+    settings.strategyHints = true;
+    document.getElementById('hint-tog-strategy').checked = true;
+  } else if (mode === 'shark') {
+    settings.strategyHints = false;
+    settings.deviationHints = false;
+    document.getElementById('hint-tog-strategy').checked = false;
+    document.getElementById('hint-tog-deviation').checked = false;
+  }
+
+  showScreen('game');
+  dealHand();
+}
+
+// ===== REFERENCE TABLES =====
+function buildReferenceTables() {
+  buildHardTable();
+  buildSoftTable();
+  buildPairsTable();
+  buildDeviations();
+}
+
+function actionClass(a) {
+  return { H:'action-H', S:'action-S', D:'action-D', SP:'action-SP' }[a] || '';
+}
+
+function buildHardTable() {
+  const tbody = document.querySelector('#hard-table tbody');
+  tbody.innerHTML = '';
+  const rows = [
+    [8,'8 or less'],
+    [9,'9'],[10,'10'],[11,'11'],[12,'12'],
+    [13,'13-14'],[15,'15'],[16,'16'],[17,'17+']
+  ];
+  // Build a dummy hand for each total
+  rows.forEach(([total, label]) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td class="row-label">${label}</td>`;
+    for (let d = 2; d <= 11; d++) {
+      const dCard = { rank: d === 11 ? 'A' : String(d), suit:'♠' };
+      // Build minimal hard hand
+      const hand = buildHardHand(total);
+      const action = basicStrategy(hand, dCard);
+      tr.innerHTML += `<td class="${actionClass(action)}">${action}</td>`;
+    }
+    tbody.appendChild(tr);
+  });
+}
+
+function buildSoftTable() {
+  const tbody = document.querySelector('#soft-table tbody');
+  tbody.innerHTML = '';
+  const rows = [13,14,15,16,17,18,19,20];
+  rows.forEach(total => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td class="row-label">Soft ${total}</td>`;
+    for (let d = 2; d <= 11; d++) {
+      const dCard = { rank: d === 11 ? 'A' : String(d), suit:'♠' };
+      const hand = buildSoftHand(total);
+      const action = basicStrategy(hand, dCard);
+      tr.innerHTML += `<td class="${actionClass(action)}">${action}</td>`;
+    }
+    tbody.appendChild(tr);
+  });
+}
+
+function buildPairsTable() {
+  const tbody = document.querySelector('#pairs-table tbody');
+  tbody.innerHTML = '';
+  const pairRanks = ['2','3','4','5','6','7','8','9','10','A'];
+  pairRanks.forEach(rank => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td class="row-label">${rank}-${rank}</td>`;
+    for (let d = 2; d <= 11; d++) {
+      const dCard = { rank: d === 11 ? 'A' : String(d), suit:'♠' };
+      const hand = [{ rank, suit:'♠' }, { rank, suit:'♥' }];
+      const action = basicStrategy(hand, dCard);
+      tr.innerHTML += `<td class="${actionClass(action)}">${action}</td>`;
+    }
+    tbody.appendChild(tr);
+  });
+}
+
+function buildDeviations() {
+  const container = document.getElementById('deviations-list');
+  const devs = [
+    { hand:'16 vs 10', norm:'Stand', dev:'Hit', threshold:'True count < 0', note:'High count = more 10s = dealer likely already strong' },
+    { hand:'15 vs 10', norm:'Hit', dev:'Stand', threshold:'True count ≥ +4', note:'High count makes standing less risky' },
+    { hand:'12 vs 2',  norm:'Hit', dev:'Stand', threshold:'True count ≥ +3', note:'Shoe rich in high cards, stand protects bust risk' },
+    { hand:'12 vs 3',  norm:'Hit', dev:'Stand', threshold:'True count ≥ +2', note:'Same logic, lower threshold vs weaker dealer card' },
+    { hand:'9 vs 2',   norm:'Hit', dev:'Double', threshold:'True count ≥ +1', note:'High count favors aggressive doubling' },
+    { hand:'10 vs A',  norm:'Hit', dev:'Double', threshold:'True count ≥ +4', note:'Only double 10 vs Ace at very high count' },
+    { hand:'10 vs 10', norm:'Hit', dev:'Double', threshold:'True count ≥ +4', note:'Very aggressive play, only at very high counts' },
+    { hand:'Insurance',norm:'Never take', dev:'Take insurance', threshold:'True count ≥ +3', note:'Insurance is the one bet that becomes +EV at high counts' },
+  ];
+
+  container.innerHTML = devs.map(d => `
+    <div style="border:1px solid rgba(201,168,76,0.15); border-radius:3px; padding:0.9rem 1.1rem; margin-bottom:0.7rem;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.4rem; flex-wrap:wrap; gap:0.4rem;">
+        <span style="font-family:'Playfair Display',serif; color:var(--cream); font-size:1rem;">${d.hand}</span>
+        <span style="font-family:'IBM Plex Mono',monospace; font-size:0.65rem; color:var(--gold); letter-spacing:0.1em;">${d.threshold}</span>
+      </div>
+      <div style="display:flex; gap:1rem; margin-bottom:0.4rem; flex-wrap:wrap;">
+        <span style="font-family:'IBM Plex Mono',monospace; font-size:0.7rem; color:var(--text-dim);">Normal: <span style="color:var(--cream-dim)">${d.norm}</span></span>
+        <span style="font-family:'IBM Plex Mono',monospace; font-size:0.7rem; color:var(--text-dim);">Deviation: <span style="color:var(--positive)">${d.dev}</span></span>
+      </div>
+      <div style="font-size:0.83rem; color:var(--text-dim); font-style:italic;">${d.note}</div>
+    </div>
+  `).join('');
+}
+
+// Helper: build minimal hand for a given hard total
+function buildHardHand(total) {
+  if (total <= 11) return [{ rank: String(total), suit:'♠' }];
+  if (total <= 20) {
+    const a = Math.min(9, total - 2);
+    const b = total - a;
+    return [{ rank: String(a), suit:'♠' }, { rank: String(b), suit:'♥' }];
+  }
+  return [{ rank:'10', suit:'♠' }, { rank:'10', suit:'♥' }];
+}
+
+function buildSoftHand(total) {
+  // Soft hand: Ace + (total - 11)
+  const other = total - 11;
+  return [
+    { rank:'A', suit:'♥' },
+    { rank: other <= 1 ? '2' : String(other), suit:'♠' }
+  ];
+}
+
+// ===== STATS =====
+function renderStats() {
+  document.getElementById('stat-hands').textContent = stats.totalHands || 0;
+  document.getElementById('stat-wins').textContent = stats.totalWins || 0;
+  document.getElementById('stat-sessions').textContent = (stats.sessions || []).length;
+
+  if (stats.accuracyHistory && stats.accuracyHistory.length > 0) {
+    const avg = Math.round(stats.accuracyHistory.reduce((a,b)=>a+b,0) / stats.accuracyHistory.length);
+    document.getElementById('stat-accuracy').textContent = avg + '%';
+  }
+
+  const list = document.getElementById('history-list');
+  if (!stats.sessions || stats.sessions.length === 0) {
+    list.innerHTML = '<div class="history-row" style="justify-content:center; color:var(--text-dim); font-style:italic;">No sessions yet — deal some hands!</div>';
+    return;
+  }
+  list.innerHTML = stats.sessions.slice(0, 10).map(s => `
+    <div class="history-row">
+      <span>${s.date}</span>
+      <span>${s.hands} hands · ${s.system}</span>
+      <span>${s.wins}W / ${s.losses}L</span>
+      <span class="history-accuracy">${s.accuracy !== null ? s.accuracy + '%' : '—'}</span>
+    </div>
+  `).join('');
+}
+
+function loadStats() {
+  try {
+    return JSON.parse(localStorage.getItem('cardshark-stats') || '{}');
+  } catch { return {}; }
+}
+
+function saveStats() {
+  try { localStorage.setItem('cardshark-stats', JSON.stringify(stats)); } catch(e) {}
+}
+
+// ===== REFERENCE TAB NAV =====
+function showRefPanel(id, btn) {
+  document.querySelectorAll('.ref-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.ref-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(`ref-${id}`).classList.add('active');
+  btn.classList.add('active');
+}
+
+// ===== MESSAGE =====
+function showMessage(text) {
+  const el = document.getElementById('msg-overlay');
+  el.textContent = text;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2000);
+}
+
+// ===== INIT =====
+
+// Build reference tables on load (for quick access)
+buildReferenceTables();
+
+// Load saved settings sync
+try {
+  const saved = JSON.parse(localStorage.getItem('cardshark-settings') || '{}');
+  Object.assign(settings, saved);
+} catch(e) {}
+
+// Sync toggle UI to settings
+window.addEventListener('load', () => {
+  document.getElementById('tog-strategy').checked = settings.strategyHints;
+  document.getElementById('tog-deviation').checked = settings.deviationHints;
+  document.getElementById('tog-hiloassist').checked = settings.hiloAssist;
+  document.getElementById('tog-shoe').checked = settings.showShoe;
+  document.getElementById('tog-true').checked = settings.showTrue;
+  document.getElementById('tog-bet').checked = settings.showBet;
+  document.getElementById('tog-hints-enabled').checked = settings.hintsEnabled !== false;
+  // Apply hints enabled state
+  const hintArea = document.getElementById('dock-hint-area');
+  if (hintArea) hintArea.style.display = settings.hintsEnabled !== false ? '' : 'none';
+});
+
+// Auto-save settings
+setInterval(() => {
+  try { localStorage.setItem('cardshark-settings', JSON.stringify(settings)); } catch(e) {}
+}, 5000);
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+# SECURITY: credentials and keys. Never commit these.
+.env
+.env.*
+*.pem
+*.key
+*.keystore
+*.jks
+secrets.*
+*.secret
+
+# OS / editor junk
+.DS_Store
+.idea/
+.vscode/
+*.log
+node_modules/
