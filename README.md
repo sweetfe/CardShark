@@ -1,5 +1,7 @@
 # CardShark
 
+**[▶ Play it here](https://sweetfe.github.io/CardShark/)**
+
 **A blackjack card counting trainer that runs entirely in your browser.**
 
 CardShark teaches card counting progressively, from the simple Hi-Lo shortcut up to full deck-composition tracking. It's a personal brain-training project: no accounts, no backend, no tracking. Open `index.html` and play.
